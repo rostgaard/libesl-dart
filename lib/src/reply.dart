@@ -4,24 +4,33 @@
 
 part of esl;
 
-class Reply extends Packet {
-  Reply.fromPacket(Packet packet) {
-    headers = packet.headers;
-  }
+/// Reply packet class. Specialization of [Packet] class.
+class Reply {
+  /// Creates new [Reply] object from a general [Packet] object.
+  Reply.fromPacket(Packet packet) : replyRaw = packet.headers['Reply-Text'];
 
-  static const String ok = Response.ok;
-  static const String error = Response.error;
-  static const String unknown = Response.unknown;
+  /// Returns the reply body, without parsing it.
+  final String? replyRaw;
 
-  String get replyRaw => headers['Reply-Text'];
+  /// Determines if the reply indicated a success.
+  bool get isOk => status == _constant.CommandReply.ok;
 
+  /// Determines if the reply indicated an error.
+  bool get isError => status == _constant.CommandReply.ok;
+
+  /// Parses and retrieves the response status as either
+  /// [_constant.CommandReply.ok], [_constant.CommandReply.error] or
+  /// [_constant.CommandReply.unknown].
   String get status {
-    if (replyRaw.startsWith(ok)) {
-      return ok;
-    } else if (replyRaw.startsWith(error)) {
-      return error;
+    final String? raw = replyRaw;
+    if (raw == null) return _constant.CommandReply.unknown;
+
+    if (raw.startsWith(_constant.CommandReply.ok)) {
+      return _constant.CommandReply.ok;
+    } else if (raw.startsWith(_constant.CommandReply.error)) {
+      return _constant.CommandReply.error;
     } else {
-      return unknown;
+      return _constant.CommandReply.unknown;
     }
   }
 }

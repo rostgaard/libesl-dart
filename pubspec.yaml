@@ -1,11 +1,11 @@
 name: esl
-version: 0.0.21
-author: Kim Rostgaard Christensen <krc@retrospekt.dk>
-description: A FreeSWITCH event socket library for Dart.
+version: 0.1.1
 homepage: https://github.com/rostgaard/libesl-dart
-
+publish_to: https://onepub.dev/api/xsxpsdavuh/
+description: A bi-directional FreeSWITCH command/event socket library for Dart.
+environment:
+  sdk: ">=3.0.0 <4.0.0"
 dependencies:
-  logging: '>=0.9.2 < 1.0.0'
-
+  logging: any
 dev_dependencies:
   test: any

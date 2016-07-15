@@ -4,78 +4,45 @@
 
 part of esl;
 
-abstract class ContentType {
-  static const String textEventPlain = "text/event-plain";
-  static const String textEventJson = "text/event-json";
-  static const String textEventXml = "text/event-xml";
-  static const String textDisconnectNotice = 'text/disconnect-notice';
-
-  static const String authRequest = "auth/request";
-
-  static const String apiReponse = "api/response";
-  static const String commandReply = "command/reply";
-
-  static final List<String> eventTypes = [
-    textEventJson,
-    textEventPlain,
-    textEventXml
-  ];
-
-  static const List<String> requests = const [authRequest];
-  static const List<String> responses = const [apiReponse];
-  static const List<String> notices = const [textDisconnectNotice];
-}
-
+/// Model class of an ESL packet.
 class Packet {
-  static final Logger log = new Logger('esl.Packet');
+  /// Create a new empty packet.
+  const Packet(this.headers, this.payload);
 
-  static int count = 0;
+  /// The headers of the packet.
+  final Map<String, String> headers;
 
-  Map<String, String> headers = null;
-  String content = null;
-  Map<String, dynamic> contentMap = null;
+  /// The raw payload of the packet in bytes.
+  final List<int> payload;
 
-  Packet() {
-    headers = {};
-    content = "";
+  /// The content type of the packet. Looks up the `Content-Type` field
+  /// of the header.
+  String? get contentType => headers['Content-Type'];
+
+  /// The content length of the packet. Looks up the `Content-Length` field
+  /// of the header. If no header is present, returned value is `0`.
+  int get contentLength {
+    final String? length = headers['Content-Length'];
+    return length == null ? 0 : int.parse(length);
   }
 
-  String get contentType => headers['Content-Type'];
-  int get contentLength =>
-      hasHeader('Content-Length') ? int.parse(headers['Content-Length']) : 0;
+  /// Determines if the [Packet] is an event and may be cast to an [Event].
+  bool get isEvent => _constant.ContentType.eventTypes.contains(contentType);
 
-  bool get isEvent => ContentType.eventTypes.contains(contentType);
-  bool get isReply => ContentType.commandReply == contentType;
-  bool get isRequest => ContentType.requests.contains(contentType);
-  bool get isResponse => ContentType.responses.contains(contentType);
-  //TODO: Fix this
-  bool get eventType => ContentType.eventTypes.contains(contentType);
-  bool get isNotice => ContentType.notices.contains(contentType);
+  /// Determines if the [Packet] is a reply and may be cast to a [Reply].
+  bool get isReply => _constant.ContentType.commandReply == contentType;
 
+  /// Determines if the [Packet] is a request and may be cast to a
+  /// [Request].
+  bool get isRequest => _constant.ContentType.requests.contains(contentType);
+
+  /// Determines if the [Packet] is a response and may be cast to a
+  /// [Response].
+  bool get isResponse => _constant.ContentType.responses.contains(contentType);
+
+  /// Determines if the [Packet] is a notice.
+  bool get isNotice => _constant.ContentType.notices.contains(contentType);
+
+  /// Returns true if the [Packet] headers contains field [key].
   bool hasHeader(String key) => headers.containsKey(key);
-
-  void addHeader(String key, String value) {
-    headers[key] = value;
-  }
-
-  String field(String key) => contentAsMap[key];
-
-  Map<String, dynamic> get contentAsMap {
-    if (contentType == ContentType.textEventJson) {
-      if (contentMap == null) {
-        try {
-          contentMap = JSON.decode(content) as Map<String, dynamic>;
-        } catch (error, stacktrace) {
-          log.severe(
-              'Failed to parse following packet content as JSON '
-              'string:\n${content}',
-              stacktrace);
-        }
-      }
-      return contentMap;
-    } else {
-      throw new UnsupportedError('Supported event formats are currently '
-          'limited to${EventFormat.supportedFormats}');
-    }
-  }
 }

@@ -1,20 +1,22 @@
 all: dependencies
 
+DART ?= dart
+
 dependencies:
-	pub get
+	$(DART) pub get
 
 tests:
-	pub run test test/all_test.dart
+	$(DART) test
 
 tests-to-json-file:
-	pub run test test/all_test.dart --reporter json > test-report.json
+	-$(DART) test --reporter json > test-report.json
 
 analyze:
-	@dartanalyzer --no-hints --fatal-warnings --package-warnings lib/esl.dart
-	@dartanalyzer --no-hints --fatal-warnings --package-warnings example/*.dart
+	$(DART) analyze
 
 analyze-hints:
-	@echo "! (dartanalyzer --package-warnings lib/esl.dart | grep '^\[')" | bash
-	@echo "! (dartanalyzer --package-warnings example/*.dart | grep '^\[')" | bash
+	$(DART) analyze --fatal-infos
 
-analyze-all: analyze analyze-hints
+analyze-all: analyze-hints
+
+.PHONY: all dependencies tests tests-to-json-file analyze analyze-hints analyze-all

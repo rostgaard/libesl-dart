@@ -1,79 +1,84 @@
 # libesl-dart
-FreeSWITCH event socket client library written in Dart
 
-The project is in an early state and contributions/bug reports are very welcome.
-See the examples directory for usage.
+A Dart 3 client for the FreeSWITCH Event Socket Library (ESL) protocol. Connect to FreeSWITCH over TCP to run API commands, subscribe to JSON events, and receive disconnect notices.
 
-## Basic usage
-You need to add the esl library to your `pubspec.yaml`.
+## Installation
+
+The package is named `esl` and requires Dart 3. To develop against a local checkout, add a path dependency to your application's `pubspec.yaml`. The path is relative to that file.
 
 ```yaml
 dependencies:
-  esl: '<0.1.0'
+  esl:
+    path: ../libesl-dart
 ```
 
-And import it in your sources.
+Run `dart pub get` from your application directory.
+
+## Connect, authenticate, and subscribe
+
+Enable the event socket on your FreeSWITCH server and use its configured host, port, and password. This example connects to the local server on the default port, waits for the authentication challenge and reply, and subscribes to channel creation events.
 
 ```dart
-import 'package:esl/esl.dart' as esl;
-```
+import 'dart:io';
 
-### Connecting
+import 'package:esl/constants.dart';
+import 'package:esl/esl.dart';
+import 'package:esl/util.dart';
 
-```dart
-esl.Connection conn = new esl.Connection();
-conn.connect('example.com', 8021);
-```
-
-### Authenticating
-
-The first thing you will need to do after having connected, is authenticate.
-Libesl-dart is fully asynchronous and uses streams for the events, responses
-and requests coming from the FreeSWITCH server.
-
-This means that the way you handle authentication, is that you setup a listener
-for `auth/request` requests coming from the server.
-
-#### Example code
-```dart
-esl.Connection conn = new esl.Connection();
-conn.requestStream.listen((esl.Packet packet) {
-  switch (packet.contentType) {
-    case (esl.ContentType.authRequest):
-      conn.authenticate('ClueCon');
-      break;
-    default:
-      break;
+Future<void> main() async {
+  final String? password = Platform.environment['FREESWITCH_ESL_PASSWORD'];
+  if (password == null || password.isEmpty) {
+    throw StateError('Set FREESWITCH_ESL_PASSWORD before connecting.');
   }
-});
 
-conn.connect('example.com', 8021);
+  final Socket socket = await Socket.connect('127.0.0.1', defaultPort);
+  final Connection connection = Connection(socket);
+
+  try {
+    await authHandler(connection, password);
+    connection.eventStream.listen((Event event) => print(event.eventName));
+
+    final Reply reply = await connection.event(
+      <String>[EventType.channelCreate],
+      format: EventFormat.json,
+    );
+    if (!reply.isOk) {
+      throw StateError('Event subscription failed: ${reply.replyRaw}');
+    }
+  } catch (_) {
+    socket.destroy();
+    rethrow;
+  }
+}
 ```
 
+`authHandler` listens for the server's `AuthRequest` and completes with an `AuthenticationFailure` if FreeSWITCH rejects the password. Use `connection.api('status')` to await an API response, or `connection.bgapi('status')` to await acknowledgment of a background command. Background job results arrive as events when subscribed to `EventType.backgroundJob`.
 
+See [example/main.dart](example/main.dart) for direct handling of requests, events, and notices.
 
-## Log trace
+## Logging
 
-Every esl connection object has its own logger object that is muted by default.
-It uses the "logging" package[1] from pub.dartlang.org, so you may need to
-include this package in your project.
+To see library logs, add `logging` as a direct dependency with `dart pub add logging` and configure the root logger before connecting.
 
-In order to tap into the log trace you need to set an `onRecord` handler.
-This can be done at any time, but makes most sense doing at instantiation.
-
-#### Example code
 ```dart
-esl.Connection conn = new esl.Connection()
-                             ..log.onRecord.listen(print);
+import 'package:logging/logging.dart';
+
+void enableLogging() {
+  Logger.root.level = Level.FINE;
+  Logger.root.onRecord.listen((LogRecord record) {
+    print('${record.level.name} ${record.loggerName} ${record.message}');
+  });
+}
 ```
 
-This makes every log entry go to the root Logger, and inherit its loglevel.
+## Development
 
-------
-[1] https://pub.dartlang.org/packages/logging
+```sh
+dart pub get
+dart analyze
+dart test
+```
 
-## Features and bugs
+The test suite uses packet fixtures and a local test server that binds to `127.0.0.1:18021`. You can run it without a FreeSWITCH installation.
 
-Please file feature requests and bugs at the [issue tracker][tracker].
-
-[tracker]: https://github.com/rostgaard/libesl-dart/issues
+Report bugs and request features in the [issue tracker](https://github.com/rostgaard/libesl-dart/issues).

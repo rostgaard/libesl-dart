@@ -8,22 +8,27 @@
 library esl;
 
 import 'dart:async';
-import 'dart:io';
-import 'dart:convert';
 import 'dart:collection';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:esl/constants.dart' as _constant;
+import 'package:esl/packet_transformer.dart';
 import 'package:logging/logging.dart';
 
-//export 'src/connection_pool.dart';
+export 'package:esl/src/exceptions.dart';
 
 part 'src/channel.dart';
 part 'src/channel_list.dart';
 part 'src/connection.dart';
 part 'src/event.dart';
+part 'src/notice.dart';
 part 'src/packet.dart';
-part 'src/packet_transformer.dart';
 part 'src/peer.dart';
 part 'src/peer_list.dart';
 part 'src/reply.dart';
 part 'src/request.dart';
 part 'src/response.dart';
-part 'src/utils.dart';
+
+/// Default TCP port for ESL server.
+const int defaultPort = 8021;
