@@ -4,57 +4,61 @@
 
 part of esl;
 
-/**
- * Class representing a reponse received from the FreeSWITCH event socket.
- */
+const AsciiCodec _ascii = const AsciiCodec();
+
+///Class representing a reponse received from the FreeSWITCH event socket.
 class Response {
-  /// String constants that map to responses.
-  static const String ok = '+OK';
-  static const String error = '-ERR';
-  static const String usage = '-USAGE';
-  static const String unknown = '';
+  /// Construct a new [Response] object from a [Packet].
+  factory Response.fromPacket(Packet packet) => new Response.fromPacketBody(
+      _ascii.decode(packet.payload, allowInvalid: true));
 
-  final String rawBody;
+  /// Construct a new [Response] object from a packet body String.
+  Response.fromPacketBody(String body) : content = body;
 
-  Response.fromPacketBody(String this.rawBody);
+  /// Raw response body as string.
+  final String content;
 
-  /**
-   * The status of the response. Can be either [ok], [error] or [unknown].
-   */
+  /// Determines if the reply indicated a success.
+  bool get isOk => status == _constant.CommandReply.ok;
+
+  /// Determines if the reply indicated an error.
+  bool get isError => status == _constant.CommandReply.error;
+
+  /// The status of the response. Can be either
+  /// [_constant.CommandReply.ok], [_constant.CommandReply.error] or
+  /// [_constant.CommandReply.unknown].
   String get status {
-    String lastLine = rawBody.split('\n').last;
+    final String lastLine = content
+        .split('\n')
+        .where((String line) => line.isNotEmpty)
+        .last
+        .trimLeft();
 
-    if (lastLine.startsWith(ok)) {
-      return ok;
-    } else if (lastLine.startsWith(error)) {
-      return error;
-    } else if (lastLine.startsWith(usage)) {
-      return usage;
+    if (lastLine.startsWith(_constant.CommandReply.ok)) {
+      return _constant.CommandReply.ok;
+    } else if (lastLine.startsWith(_constant.CommandReply.error)) {
+      return _constant.CommandReply.error;
+    } else if (lastLine.startsWith(_constant.CommandReply.usage)) {
+      return _constant.CommandReply.usage;
     } else {
-      return unknown;
+      return _constant.CommandReply.unknown;
     }
   }
 
-  /**
-   * Reponses may carry the UUID of a channel.
-   */
+  /// Reponses may carry the UUID of a channel.
   String get channelUUID {
-    String lastLine = rawBody.split('\n').last;
+    String lastLine = content.split('\n').last;
 
-    if (lastLine.startsWith(ok)) {
-      return lastLine.substring(ok.length, lastLine.length).trim();
+    if (lastLine.startsWith(_constant.CommandReply.ok)) {
+      return lastLine.replaceFirst(_constant.CommandReply.ok, '').trim();
     } else {
       throw new StateError('Response does not carry channel information. '
-          'Raw body: ${rawBody}');
+          'Raw body: $content');
     }
   }
 
-  /**
-   * String representation of a Response for debug purposes or
-   * manual processing.
-   */
+  /// String representation of a Response for debug purposes or
+  /// manual processing.
   @override
-  String toString() {
-    return rawBody;
-  }
+  String toString() => content;
 }

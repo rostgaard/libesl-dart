@@ -1,36 +1,36 @@
 // Copyright (c) 2015, Kim Rostgaard Christensen. All rights reserved.
 // Use of this source code is governed by a BSD-style license that can be found
 // in the LICENSE file.
+//
+// Parts of the documentation originates from https://wiki.freeswitch.org
+// and are under Creative Commons Attribution licence.
 
 part of esl;
 
-/**
- * 'Enum' type representing channel states.
- */
-abstract class _ChannelState {
-  // static const String _new = "CS_NEW";
-  // static const String _init = "CS_INIT";
-  // static const String _routing = "CS_ROUTING";
-  // static const String _softExecute = "CS_SOFT_EXECUTE";
-  // static const String _execute = "CS_EXECUTE";
-  // static const String _exchangeMedia = "CS_EXCHANGE_MEDIA";
-  // static const String _park = "CS_PARK";
-  // static const String _consume_media = "CS_CONSUME_MEDIA";
-  // static const String _hibernate = "CS_HIBERNATE";
-  // static const String _reset = "CS_RESET";
-  // static const String _hangup = "CS_HANGUP";
-  // static const String _reporting = "CS_REPORTING";
-  static const String _destroy = "CS_DESTROY";
-}
-
-/**
- * Wrapper class for a channel. Provides easy access to various
- * channel information stored in a packet.
- */
+/// Wrapper class for a channel. Provides easy access to various channel
+/// information stored in a packet.
 class Channel {
-  static const String nullChannelID = null;
+  /// Assemble a channel from fields and variables.
+  Channel.assemble(this._fields, this._variables);
 
-  static final List<String> excludedFields = [
+  /// Extracts the relevant information from the packet and stores it in an
+  /// internal map.
+  Channel.fromEvent(Event event) {
+    event.fields.forEach((String key, dynamic value) {
+      if (key.startsWith("variable_")) {
+        String keyNoPrefix = (key.split("variable_")[1]);
+        _variables[keyNoPrefix] = value;
+      } else if (!_excludedFields.contains(key)) {
+        _fields[key] = value;
+      }
+    });
+  }
+
+  /// Null channel identifier. To be removed.
+  @deprecated
+  static const Null nullChannelID = null;
+
+  static const List<String> _excludedFields = const <String>[
     'Event-Name',
     'Core-UUID',
     'FreeSWITCH-Hostname',
@@ -47,75 +47,49 @@ class Channel {
   Map<String, String> _fields = new Map<String, String>();
   Map<String, dynamic> _variables = new Map<String, dynamic>();
 
-  String get uuid => _fields['Unique-ID'];
+  /// Get the unique ID (uuid) of the channel.
+  String? get uuid => _fields['Unique-ID'];
 
-  String get state => _fields['Channel-State'];
+  /// Get the current channel state.
+  String? get state => _fields['Channel-State'];
+
+  /// Get the fields of the channel.
   Map<String, String> get fields => _fields;
+
+  /// Get the variables of the channel.
   Map<String, dynamic> get variables => _variables;
 
-  /**
-   * Extracts the relevant information from the packet and stores
-   * it in an internal map.
-   */
-  Channel.fromPacket(Packet packet) {
-    packet.contentAsMap.forEach((key, value) {
-      if (key.startsWith("variable_")) {
-        String keyNoPrefix = (key.split("variable_")[1]);
-        _variables[keyNoPrefix] = value;
-      } else if (!excludedFields.contains(key)) {
-        _fields[key] = value;
-      }
-    });
-  }
+  /// Returns a map representation of the channel.
+  /// Deprecated, use [toMap()] instead.
+  @deprecated
+  Map<String, dynamic> get asMap => new Map<String, dynamic>.unmodifiable(
+      <String, dynamic>{'variables': _variables});
 
-  /**
-   * Assemble a channel from fields and variables.
-   */
-  Channel.assemble(this._fields, this._variables);
+  /// Returns a map representation of the channel.
+  Map<String, dynamic> toMap() => new Map<String, dynamic>.unmodifiable(
+      <String, dynamic>{'variables': _variables});
 
-  /**
-   * Returns a map representation of the channel.
-   */
-  Map get asMap => {}..addAll(_fields)..addAll({'variables': _variables});
-
-  /**
-   * Converts the channel into a map.
-   */
-  Map toMap() {
-    Map tmp = new Map.from(_fields);
-    tmp['variables'] = {};
-    tmp['variables'].addAll(_variables);
-    return tmp;
-  }
-
-  /**
-   * Two channel is equivalent, if their UUID's are the same
-   * - regardless of state.
-   */
+  /// Two channel are equivalent, if their UUID's are the same regardless
+  /// of state or variables.
   @override
   bool operator ==(Object other) =>
-      other is Channel && uuid.toLowerCase() == other.uuid.toLowerCase();
+      identical(this, other) ||
+      other is Channel &&
+          uuid != null &&
+          uuid?.toLowerCase() == other.uuid?.toLowerCase();
 
-  /**
-   * Hashcode follows the convention from the [==] operator.
-   */
+  /// Hashcode follows the convention from the [==] operator.
   @override
-  int get hashCode {
-    return uuid.toLowerCase().hashCode;
-  }
+  int get hashCode => uuid?.toLowerCase().hashCode ?? 0;
 
-  /**
-   * Determine if a channel is inbound.
-   */
+  /// Determine if a channel is inbound.
   bool isInbound() => fields['Call-Direction'] == 'inbound' ? true : false;
 
-  /**
-   * Determine if a channel is internal.
-   */
+  /// Determine if a channel is internal.
   bool isInternal() {
-    String cName = channelName();
+    final String? cName = channelName();
 
-    if (!cName.startsWith('sofia/')) {
+    if (cName == null || !cName.startsWith('sofia/')) {
       throw new ArgumentError('only sofia channels are supported. Got: $cName');
     }
 
@@ -131,8 +105,6 @@ class Channel {
         'Failed to detect profile in channel name \'$cName\'.');
   }
 
-  /**
-   * Gets the channel's name.
-   */
-  String channelName() => fields['Channel-Name'];
+  /// Gets the channel's name.
+  String? channelName() => fields['Channel-Name'];
 }
